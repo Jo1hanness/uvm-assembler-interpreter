@@ -1,0 +1,5 @@
+operation,b,c
+LOAD_CONST,633,14
+LOAD,5,885
+STORE,10,1
+ROL,1,232
