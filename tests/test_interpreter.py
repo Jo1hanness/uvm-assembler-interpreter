@@ -28,6 +28,12 @@ class InterpreterTests(unittest.TestCase):
         actual = [machine.data.get(address, 0) for address in range(400, 403)]
         self.assertEqual(actual, [10, 272, 0x80020000])
 
+    def test_variant_task_rotates_first_vector_into_second(self):
+        machine = execute(load_example("vector_rol.csv"))
+        expected = [2, 8, 24, 64, 160, 384, 896, 2048, 4608]
+        actual = [machine.data.get(address, 0) for address in range(200, 209)]
+        self.assertEqual(actual, expected)
+
     def test_code_and_data_memories_are_separate(self):
         code = load_example("copy_array.csv")
         machine = execute(code)
