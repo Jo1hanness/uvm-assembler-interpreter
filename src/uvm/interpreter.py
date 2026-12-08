@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .decode import decode
-from .spec import MAX_INSTRUCTIONS
+from .spec import MAX_INSTRUCTIONS, ROTATION_BITS, ROTATION_MASK
 
 
 class ExecutionError(ValueError):
@@ -19,6 +19,17 @@ class Machine:
     registers: list[int]
     data: dict[int, int]
     steps: int = 0
+
+
+def _rotate_left(value: int, amount: int) -> int:
+    """Rotate a 32-bit word left by ``amount`` bits."""
+    shift = amount % ROTATION_BITS
+    value &= ROTATION_MASK
+    if shift == 0:
+        return value
+    return (
+        (value << shift) | (value >> (ROTATION_BITS - shift))
+    ) & ROTATION_MASK
 
 
 def execute(code: bytes, initial_data: dict[int, int] | None = None) -> Machine:
@@ -41,6 +52,10 @@ def execute(code: bytes, initial_data: dict[int, int] | None = None) -> Machine:
         elif instruction.operation == "STORE":
             address = machine.registers[instruction.b]
             machine.data[address] = machine.registers[instruction.c]
+        elif instruction.operation == "ROL":
+            value = machine.registers[instruction.b]
+            amount = machine.data.get(instruction.c, 0)
+            machine.registers[instruction.b] = _rotate_left(value, amount)
         else:
             raise ExecutionError(f"неподдерживаемая: {instruction.operation}")
     return machine
