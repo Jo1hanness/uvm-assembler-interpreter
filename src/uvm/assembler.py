@@ -62,6 +62,31 @@ def encode(instruction: Instruction) -> bytes:
     return word.to_bytes(WORD_BYTES, byteorder="little")
 
 
+def _parse_row(row: dict, line_number: int) -> Instruction:
+    """Validate and decode a nonempty CSV row."""
+    if None in row.values():
+        raise AssemblyError(f"{line_number}: ожидалось 3 столбца")
+    operation = row["operation"].strip().upper()
+    if operation not in LAYOUTS:
+        raise AssemblyError(
+            f"{line_number}: неизвестная команда {operation!r}"
+        )
+    try:
+        b_value = int(row["b"].strip(), 0)
+        c_value = int(row["c"].strip(), 0)
+    except ValueError as error:
+        raise AssemblyError(
+            f"{line_number}: операнды должны быть целыми"
+        ) from error
+    instruction = Instruction(operation, b_value, c_value)
+    try:
+        encode(instruction)
+    except AssemblyError as error:
+        message = f"{line_number}: {error}"
+        raise AssemblyError(message) from error
+    return instruction
+
+
 def parse_source(source: str) -> list[Instruction]:
     """Parse CSV rows with the header ``operation,b,c``."""
     reader = csv.DictReader(io.StringIO(source))
@@ -70,31 +95,13 @@ def parse_source(source: str) -> list[Instruction]:
         raise AssemblyError(f"ожидается заголовок {','.join(expected)}")
     instructions = []
     for line_number, row in enumerate(reader, start=2):
-        if not row or all(
+        if None in row:
+            raise AssemblyError(f"{line_number}: ожидалось 3 столбца")
+        if all(
             value is None or not value.strip() for value in row.values()
         ):
             continue
-        if None in row or any(row.get(key) is None for key in expected):
-            raise AssemblyError(f"{line_number}: ожидалось 3 столбца")
-        operation = row["operation"].strip().upper()
-        if operation not in LAYOUTS:
-            raise AssemblyError(
-                f"{line_number}: неизвестная команда {operation!r}"
-            )
-        try:
-            b_value = int(row["b"].strip(), 0)
-            c_value = int(row["c"].strip(), 0)
-        except ValueError as error:
-            raise AssemblyError(
-                f"{line_number}: операнды должны быть целыми"
-            ) from error
-        instruction = Instruction(operation, b_value, c_value)
-        try:
-            encode(instruction)
-        except AssemblyError as error:
-            message = f"{line_number}: {error}"
-            raise AssemblyError(message) from error
-        instructions.append(instruction)
+        instructions.append(_parse_row(row, line_number))
     if not instructions:
         raise AssemblyError("нет команд")
     return instructions
